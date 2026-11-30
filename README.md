@@ -29,39 +29,71 @@ the two samples before comparing them.
 
 ## Run the project
 
-1. Install PostgreSQL and create a database named `code_analyzer`.
-2. Create and activate a Python virtual environment.
+1. From the project folder, create a Python virtual environment and install the
+   dependencies.
 
    ```bash
    python3 -m venv .venv
    source .venv/bin/activate
+   python -m pip install -r requirements.txt
    ```
 
-3. Install the required packages:
+   In Windows PowerShell, use `py -m venv .venv` to create the environment and
+   `.\.venv\Scripts\Activate.ps1` to activate it.
+
+2. Install and start PostgreSQL. If you installed PostgreSQL 15 with Homebrew
+   on macOS, start it and add its tools to your current shell.
 
    ```bash
-   pip install -r requirements.txt
+   brew services run postgresql@15
+   export PATH="$(brew --prefix postgresql@15)/bin:$PATH"
    ```
 
-4. Copy `.env.example` to `.env`. Update the PostgreSQL username and password,
-   and choose a local secret key.
+3. Generate a password for the app's database role.
 
    ```bash
-   cp .env.example .env
+   python -c "import secrets; print(secrets.token_hex(24))"
    ```
 
-5. Start the application:
+   Open `psql` as your local PostgreSQL administrator. For Homebrew, try
+   `psql -d postgres`, which uses your macOS username. On Linux installations
+   that use the system `postgres` account, use `sudo -u postgres psql -d postgres`.
+   If your installer created a password-protected `postgres` administrator, use
+   `psql -h 127.0.0.1 -U postgres -d postgres`.
+
+   In the `psql` prompt, run the following commands. Enter the generated
+   password twice when `\password` prompts you. If this project is already set
+   up on your machine, reuse its database, role, and password.
+
+   ```sql
+   CREATE ROLE code_analyzer_app LOGIN;
+   \password code_analyzer_app
+   CREATE DATABASE code_analyzer OWNER code_analyzer_app;
+   \q
+   ```
+
+4. Copy `.env.example` to `.env` in the project folder. Replace
+   `REPLACE_WITH_DATABASE_PASSWORD` in `DATABASE_URL` with the password you
+   set for `code_analyzer_app`. If your PostgreSQL server uses a different
+   port, update `5432` in the URL. Keep your local `.env` private.
+
+   To keep sessions across restarts, generate a separate secret with
+   `python -c "import secrets; print(secrets.token_hex(32))"` and set
+   `SECRET_KEY` in `.env`.
+
+5. Start Flask from the project folder.
 
    ```bash
-   python -m flask --app app run --debug
+   python -m flask --app app run --port 5050
    ```
 
-6. Open `http://127.0.0.1:5000/register`.
+   Flask creates the database tables at startup. Open
+   [the registration page](http://127.0.0.1:5050/register) and create a local
+   account.
 
-The application creates its database tables the first time it starts.
-Generate a persistent secret with `python -c "import secrets; print(secrets.token_hex(32))"`
-and set `SECRET_KEY` in `.env` to keep sessions across restarts. With an empty
-value, the app generates a key for the current process.
+If Flask reports that the `postgres` role does not exist, check that `.env`
+uses `code_analyzer_app` in `DATABASE_URL`. In `psql -d postgres`, `postgres`
+is the database name.
 
 ## How to compare programs
 
